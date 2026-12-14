@@ -1,0 +1,41 @@
+<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Painel</title><style>
+html,body{margin:0;height:100%;background:#0F2A4A;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{display:grid;place-items:center;padding:16px;box-sizing:border-box}
+form{background:#fff;border-radius:18px;padding:26px 24px;display:grid;gap:12px;width:min(360px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+b{font-size:22px;color:#14212D}span{color:#5B6976;font-size:14px}
+input[type=password]{font:inherit;font-size:16px;padding:11px 13px;border:1px solid #CDD6DE;border-radius:10px}
+label{font-size:14px;color:#33414E;display:flex;gap:8px;align-items:center}
+button{font:inherit;font-weight:700;font-size:16px;padding:11px;border:0;border-radius:10px;background:#1E5AA8;color:#fff;cursor:pointer}
+button:disabled{opacity:.6}p{margin:0;color:#B3261E;font-size:14px;min-height:1em}
+</style></head><body><form id="f"><b>Painel</b><span>Digite a senha.</span>
+<input type="password" autocomplete="current-password" placeholder="Senha" required>
+<label><input type="checkbox" checked> Lembrar neste aparelho</label><button type="submit">Entrar</button><p></p></form>
+<script>
+(function(){
+var dono=location.hostname.split(".")[0], repo=location.pathname.split("/").filter(Boolean)[0]||(dono+".github.io");
+var RAW="https://raw.githubusercontent.com/"+dono+"/"+repo+"/dados/pacote.json";
+function b64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
+function b64de(buf){var u=new Uint8Array(buf),s="";for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
+function guardada(){try{return JSON.parse(localStorage.getItem("pcm.gh")||"null")}catch(e){return null}}
+async function baixar(){var r=await fetch(RAW+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(r.status===404?"O painel ainda nao foi publicado pelo robo.":"Nao consegui baixar ("+r.status+").");return r.json()}
+async function entrar(senha,lembrar){
+  var p=await baixar(),g=guardada(),chave;
+  if(!senha&&g&&g.sal===p.sal)chave=await crypto.subtle.importKey("raw",b64(g.k),{name:"AES-GCM"},true,["decrypt"]);
+  else{var base=await crypto.subtle.importKey("raw",new TextEncoder().encode(senha),"PBKDF2",false,["deriveKey"]);
+    chave=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(p.sal),iterations:p.iter||310000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},true,["decrypt"]);}
+  var plano=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(p.iv)},chave,b64(p.dados));
+  var txt=await new Response(new Blob([plano]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  var j=JSON.parse(txt),html=(j.arquivos||{})["__painel__"];
+  if(!html)throw new Error("Pacote sem o painel.");
+  if(lembrar){try{localStorage.setItem("pcm.gh",JSON.stringify({sal:p.sal,k:b64de(await crypto.subtle.exportKey("raw",chave))}))}catch(e){}}
+  delete j.arquivos["__painel__"];
+  window.__GH_PRE={arquivos:j.arquivos,em:j.em,chave:chave,sal:p.sal};
+  document.open();document.write(html);document.close();
+}
+var f=document.getElementById("f"),inp=f.querySelector("input[type=password]"),lem=f.querySelector("input[type=checkbox]"),msg=f.querySelector("p"),bt=f.querySelector("button");
+f.addEventListener("submit",async function(e){e.preventDefault();bt.disabled=true;msg.textContent="";bt.textContent="Abrindo...";
+  try{await entrar(inp.value,lem.checked)}catch(er){msg.textContent=/decrypt|operation/i.test(String(er&&(er.name+er.message)))?"Senha errada.":(er.message||"Nao deu certo.");bt.disabled=false;bt.textContent="Entrar"}});
+if(guardada()){bt.disabled=true;bt.textContent="Abrindo...";entrar("",false).catch(function(){try{localStorage.removeItem("pcm.gh")}catch(e){}bt.disabled=false;bt.textContent="Entrar";inp.focus()})}else inp.focus();
+})();
+</script></body></html>
