@@ -10,25 +10,29 @@ button{font:inherit;font-weight:700;font-size:16px;padding:11px;border:0;border-
 button:disabled{opacity:.6}p{margin:0;color:#B3261E;font-size:14px;min-height:1em}
 </style></head><body><form id="f"><b>Painel</b><span>Digite a senha.</span>
 <input type="password" autocomplete="current-password" placeholder="Senha" required>
-<label><input type="checkbox" checked> Lembrar neste aparelho</label><button type="submit">Entrar</button><p></p></form>
+<label><input type="checkbox" checked> Lembrar neste aparelho (30 dias)</label><button type="submit">Entrar</button><p></p></form>
 <script>
 (function(){
 var dono=location.hostname.split(".")[0], repo=location.pathname.split("/").filter(Boolean)[0]||(dono+".github.io");
 var RAW="https://raw.githubusercontent.com/"+dono+"/"+repo+"/dados/pacote.json";
 function b64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
 function b64de(buf){var u=new Uint8Array(buf),s="";for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
-function guardada(){try{return JSON.parse(localStorage.getItem("pcm.gh")||"null")}catch(e){return null}}
+function guardada(){try{var g=JSON.parse(localStorage.getItem("pcm.gh")||"null");if(g&&!(g.ate>Date.now())){localStorage.removeItem("pcm.gh");return null}return g}catch(e){return null}}
+var COD=(location.hash.match(/[#&]c=([A-Za-z0-9_-]{16,})/)||[])[1]||"";
+if(COD){try{localStorage.setItem("pcm.gh.c",COD)}catch(e){}try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
+else{try{COD=localStorage.getItem("pcm.gh.c")||""}catch(e){}}
 async function baixar(){var r=await fetch(RAW+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(r.status===404?"O painel ainda nao foi publicado pelo robo.":"Nao consegui baixar ("+r.status+").");return r.json()}
 async function entrar(senha,lembrar){
   var p=await baixar(),g=guardada(),chave;
   if(!senha&&g&&g.sal===p.sal)chave=await crypto.subtle.importKey("raw",b64(g.k),{name:"AES-GCM"},true,["decrypt"]);
-  else{var base=await crypto.subtle.importKey("raw",new TextEncoder().encode(senha),"PBKDF2",false,["deriveKey"]);
+  else{if(p.v>=2&&!COD)throw new Error("Abra pelo link completo que o PCM enviou (ele tem um codigo no final).");
+    var base=await crypto.subtle.importKey("raw",new TextEncoder().encode(p.v>=2?senha+"\u0000"+COD:senha),"PBKDF2",false,["deriveKey"]);
     chave=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(p.sal),iterations:p.iter||310000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},true,["decrypt"]);}
   var plano=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(p.iv)},chave,b64(p.dados));
   var txt=await new Response(new Blob([plano]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
   var j=JSON.parse(txt),html=(j.arquivos||{})["__painel__"];
   if(!html)throw new Error("Pacote sem o painel.");
-  if(lembrar){try{localStorage.setItem("pcm.gh",JSON.stringify({sal:p.sal,k:b64de(await crypto.subtle.exportKey("raw",chave))}))}catch(e){}}
+  if(lembrar){try{localStorage.setItem("pcm.gh",JSON.stringify({sal:p.sal,ate:Date.now()+30*864e5,k:b64de(await crypto.subtle.exportKey("raw",chave))}))}catch(e){}}
   delete j.arquivos["__painel__"];
   window.__GH_PRE={arquivos:j.arquivos,em:j.em,chave:chave,sal:p.sal};
   document.open();document.write(html);document.close();
