@@ -4,11 +4,12 @@ html,body{margin:0;height:100%;background:#0F2A4A;font-family:system-ui,-apple-s
 body{display:grid;place-items:center;padding:16px;box-sizing:border-box}
 form{background:#fff;border-radius:18px;padding:26px 24px;display:grid;gap:12px;width:min(360px,100%);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 b{font-size:22px;color:#14212D}span{color:#5B6976;font-size:14px}
-input[type=password]{font:inherit;font-size:16px;padding:11px 13px;border:1px solid #CDD6DE;border-radius:10px}
+input[type=password],input[type=text]{font:inherit;font-size:16px;padding:11px 13px;border:1px solid #CDD6DE;border-radius:10px}
 label{font-size:14px;color:#33414E;display:flex;gap:8px;align-items:center}
 button{font:inherit;font-weight:700;font-size:16px;padding:11px;border:0;border-radius:10px;background:#1E5AA8;color:#fff;cursor:pointer}
 button:disabled{opacity:.6}p{margin:0;color:#B3261E;font-size:14px;min-height:1em}
-</style></head><body><form id="f"><b>Painel</b><span>Digite a senha.</span>
+</style></head><body><form id="f"><b>Painel</b><span id="ins">Digite a senha.</span>
+<input type="text" id="lk" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole aqui o link completo" hidden>
 <input type="password" autocomplete="current-password" placeholder="Senha" required>
 <label><input type="checkbox" checked> Lembrar neste aparelho (30 dias)</label><button type="submit">Entrar</button><p></p></form>
 <script>
@@ -39,8 +40,15 @@ async function entrar(senha,lembrar){
   window.__GH_PRE={arquivos:j.arquivos,em:j.em,chave:chave,sal:p.sal};
   document.open();document.write(html);document.close();
 }
-var f=document.getElementById("f"),inp=f.querySelector("input[type=password]"),lem=f.querySelector("input[type=checkbox]"),msg=f.querySelector("p"),bt=f.querySelector("button");
-f.addEventListener("submit",async function(e){e.preventDefault();bt.disabled=true;msg.textContent="";bt.textContent="Abrindo...";
+var f=document.getElementById("f"),inp=f.querySelector("input[type=password]"),lem=f.querySelector("input[type=checkbox]"),msg=f.querySelector("p"),bt=f.querySelector("button"),lk=document.getElementById("lk");
+/* aberto sem o codigo (ex.: app no Dock, que guarda o endereco sem o final): pede o link para colar */
+if(!COD){lk.hidden=false;document.getElementById("ins").textContent="Cole o link completo que o PCM enviou e digite a senha. So precisa fazer isso uma vez neste aparelho.";}
+f.addEventListener("submit",async function(e){e.preventDefault();
+  if(!COD&&lk.value){var v=lk.value.trim(),mc=v.match(/[#&]c=([A-Za-z0-9_-]{16,})/)||v.match(/^([A-Za-z0-9_-]{16,40})$/),mu=v.match(/[#&]u=([A-Za-z0-9_-]{24,80})/);
+    if(mc){COD=mc[1];try{localStorage.setItem("pcm.gh.c",COD)}catch(x){}}
+    if(mu){try{localStorage.setItem("pcm.ia.u",mu[1])}catch(x){}}
+    if(!mc){msg.textContent="Esse nao e o link completo. Copie o link inteiro (ele termina com um codigo depois do #).";return;}}
+  bt.disabled=true;msg.textContent="";bt.textContent="Abrindo...";
   try{await entrar(inp.value,lem.checked)}catch(er){msg.textContent=/decrypt|operation/i.test(String(er&&(er.name+er.message)))?"Senha errada.":(er.message||"Nao deu certo.");bt.disabled=false;bt.textContent="Entrar"}});
 if(guardada()){bt.disabled=true;bt.textContent="Abrindo...";entrar("",false).catch(function(){try{localStorage.removeItem("pcm.gh")}catch(e){}bt.disabled=false;bt.textContent="Entrar";inp.focus()})}else inp.focus();
 })();
