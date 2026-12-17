@@ -18,8 +18,10 @@ var RAW="https://raw.githubusercontent.com/"+dono+"/"+repo+"/dados/pacote.json";
 function b64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
 function b64de(buf){var u=new Uint8Array(buf),s="";for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
 function guardada(){try{var g=JSON.parse(localStorage.getItem("pcm.gh")||"null");if(g&&!(g.ate>Date.now())){localStorage.removeItem("pcm.gh");return null}return g}catch(e){return null}}
-var COD=(location.hash.match(/[#&]c=([A-Za-z0-9_-]{16,})/)||[])[1]||"";
-if(COD){try{localStorage.setItem("pcm.gh.c",COD)}catch(e){}try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
+var COD=(location.hash.match(/[#&]c=([A-Za-z0-9_-]{16,})/)||[])[1]||"",PES=(location.hash.match(/[#&]u=([A-Za-z0-9_-]{24,80})/)||[])[1]||"";
+if(PES){try{localStorage.setItem("pcm.ia.u",PES)}catch(e){}}
+if(COD||PES){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
+if(COD){try{localStorage.setItem("pcm.gh.c",COD)}catch(e){}}
 else{try{COD=localStorage.getItem("pcm.gh.c")||""}catch(e){}}
 async function baixar(){var r=await fetch(RAW+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(r.status===404?"O painel ainda nao foi publicado pelo robo.":"Nao consegui baixar ("+r.status+").");return r.json()}
 async function entrar(senha,lembrar){
